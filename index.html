@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Commodity Dashboard</title>
+  <style>
+    * { font-family: Consolas, 'Courier New', monospace !important; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:        #F0F2F5;
+      --card:      #FFFFFF;
+      --border:    #D1D5DB;
+      --border-lt: #E5E7EB;
+      --text:      #111827;
+      --muted:     #6B7280;
+      --dim:       #9CA3AF;
+      --blue:      #2563EB;
+      --blue-lt:   #EFF6FF;
+      --purple:    #7C3AED;
+      --teal:      #0D9488;
+      --amber:     #D97706;
+      --green:     #059669;
+      --green-lt:  #ECFDF5;
+      --red:       #DC2626;
+      --red-lt:    #FEF2F2;
+    }
+
+    body { background: var(--bg); color: var(--text); font-size: 13px; min-height: 100vh; }
+
+    .topbar {
+      background: var(--card); border-bottom: 2px solid var(--blue);
+      padding: 0 28px; display: flex; justify-content: space-between; align-items: center; height: 52px;
+    }
+    .topbar-title { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue); }
+    .topbar-right { display: flex; align-items: center; gap: 20px; }
+    .status-pill {
+      display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted);
+      background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+    .status-dot.live    { background: var(--green); box-shadow: 0 0 0 2px var(--green-lt); }
+    .status-dot.error   { background: var(--red);   box-shadow: 0 0 0 2px var(--red-lt); }
+    .status-dot.loading { background: var(--amber); }
+    .timestamp { font-size: 11px; color: var(--muted); }
+
+    .info-bar {
+      background: var(--blue-lt); border-bottom: 1px solid #BFDBFE;
+      padding: 7px 28px; font-size: 11px; color: var(--blue);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .api-input {
+      background: #fff; border: 1px solid #BFDBFE; color: var(--text);
+      padding: 3px 9px; border-radius: 5px; font-size: 11px; width: 280px; outline: none;
+    }
+    .api-input:focus { border-color: var(--blue); }
+    .api-btn {
+      background: var(--blue); color: #fff; border: none;
+      padding: 4px 12px; border-radius: 5px; font-size: 11px; cursor: pointer;
+    }
+    .api-btn:hover { background: #1D4ED8; }
+
+    main { padding: 24px 28px; display: flex; flex-direction: column; gap: 28px; }
+
+    .section-title {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+      margin-bottom: 12px; padding-left: 10px; border-left: 3px solid currentColor;
+    }
+    .section-title.blue   { color: var(--blue);   border-color: var(--blue); }
+    .section-title.purple { color: var(--purple);  border-color: var(--purple); }
+    .section-title.teal   { color: var(--teal);    border-color: var(--teal); }
+    .section-title.amber  { color: var(--amber);   border-color: var(--amber); }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--border-lt); }
+    .card-title { font-size: 13px; font-weight: 700; }
+    .card-sub   { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; }
+
+    .futures-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+    .spreads-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+    .watchlists-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    .watchlist-grid  { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px,1fr)); gap: 10px; }
+
+    .ctable { width: 100%; border-collapse: collapse; }
+    .ctable thead th {
+      padding: 6px 14px; font-size: 9px; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--dim); text-align: right;
+      background: var(--bg); border-bottom: 1px solid var(--border-lt);
+    }
+    .ctable thead th:first-child { text-align: left; }
+    .ctable tbody tr { border-bottom: 1px solid var(--border-lt); transition: background 0.1s; }
+    .ctable tbody tr:last-child { border-bottom: none; }
+    .ctable tbody tr:hover { background: var(--bg); }
+    .ctable tbody td { padding: 9px 14px; text-align: right; font-variant-numeric: tabular-nums; }
+    .ctable tbody td:first-child { text-align: left; }
+
+    .td-contract { font-size: 11px; color: var(--muted); }
+    .td-name     { font-size: 9px; color: var(--dim); margin-top: 2px; }
+    .td-price    { font-size: 14px; font-weight: 700; color: var(--text); }
+    .td-chg      { font-size: 12px; font-weight: 600; }
+
+    .badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+    .badge-up   { background: var(--green-lt); color: var(--green); }
+    .badge-dn   { background: var(--red-lt);   color: var(--red); }
+    .badge-flat { background: var(--bg);        color: var(--muted); }
+
+    .spread-row {
+      display: grid; grid-template-columns: 1fr auto auto;
+      align-items: center; gap: 12px; padding: 10px 16px;
+      border-bottom: 1px solid var(--border-lt);
+    }
+    .spread-row:last-child { border-bottom: none; }
+    .spread-row.total { background: var(--bg); border-top: 1px solid var(--border); }
+    .spread-label  { font-size: 11px; color: var(--muted); }
+    .spread-struct { font-size: 9px; color: var(--dim); margin-top: 2px; }
+    .spread-bar-wrap { width: 80px; height: 4px; background: var(--border-lt); border-radius: 2px; position: relative; overflow: hidden; }
+    .spread-bar-fill { position: absolute; top: 0; left: 0; height: 100%; border-radius: 2px; transition: width 0.4s; }
+    .spread-val { font-size: 12px; font-weight: 700; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    .wl-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: box-shadow 0.15s; }
+    .wl-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .wl-sym    { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.05em; }
+    .wl-name   { font-size: 10px; color: var(--dim); margin: 3px 0 10px; }
+    .wl-price  { font-size: 17px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .wl-change { font-size: 11px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .wl-unit   { font-size: 9px; color: var(--dim); font-weight: 400; margin-left: 3px; }
+
+    .up { color: var(--green); }
+    .dn { color: var(--red); }
+    .na { color: var(--dim); }
+
+    @media (max-width: 980px) {
+      .futures-grid, .spreads-grid, .watchlists-wrap { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="topbar-title">Commodity Dashboard</span>
+  <div class="topbar-right">
+    <div class="status-pill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Initializing…</span>
+    </div>
+    <span class="timestamp" id="lastUpdated"></span>
+  </div>
+</div>
+
+<div class="info-bar">
+  <span>&#9432;&nbsp; Twelve Data API Key</span>
+  <input class="api-input" type="password" id="apiKeyInput" placeholder="Paste your API key here…" autocomplete="off" />
+  <button class="api-btn" onclick="saveAndLoad()">Connect</button>
+  <span style="margin-left:auto;color:var(--muted);">Free plan · ~800 credits/day · refreshes every 2 min</span>
+</div>
+
+<main>
+  <section>
+    <div class="section-title blue">Oilseed Futures</div>
+    <div class="futures-grid">
+      <div class="card"><div class="card-header"><span class="card-title">Soybeans</span><span class="card-sub">ZS &middot; CBOT</span></div><div id="zs-body"></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">Soybean Meal</span><span class="card-sub">ZM &middot; CBOT</span></div><div id="zm-body"></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">Soybean Oil</span><span class="card-sub">ZL &middot; CBOT</span></div><div id="zl-body"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title purple">Calendar Spreads</div>
+    <div class="spreads-grid">
+      <div class="card"><div class="card-header"><span class="card-title">Soybeans &middot; ZS</span><span class="card-sub">¢ / bu</span></div><div id="zs-spreads"></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">Soybean Meal &middot; ZM</span><span class="card-sub">$ / ton</span></div><div id="zm-spreads"></div></div>
+      <div class="card"><div class="card-header"><span class="card-title">Soybean Oil &middot; ZL</span><span class="card-sub">¢ / lb</span></div><div id="zl-spreads"></div></div>
+    </div>
+  </section>
+
+  <div class="watchlists-wrap">
+    <section>
+      <div class="section-title teal">Currencies</div>
+      <div class="watchlist-grid" id="currencies-grid"></div>
+    </section>
+    <section>
+      <div class="section-title amber">Energy</div>
+      <div class="watchlist-grid" id="energy-grid"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const REFRESH_MS = 120_000;
+const TD_URL = 'https://api.twelvedata.com/quote';
+
+const FUTURES = [
+  { key:'zs', contracts:[{sym:'ZS1!',label:'Front month'},{sym:'ZS2!',label:'2nd month'},{sym:'ZS3!',label:'3rd month'}], decimals:2 },
+  { key:'zm', contracts:[{sym:'ZM1!',label:'Front month'},{sym:'ZM2!',label:'2nd month'},{sym:'ZM3!',label:'3rd month'}], decimals:1 },
+  { key:'zl', contracts:[{sym:'ZL1!',label:'Front month'},{sym:'ZL2!',label:'2nd month'},{sym:'ZL3!',label:'3rd month'}], decimals:2 },
+];
+
+const CURRENCIES = [
+  {sym:'EUR/USD',label:'EUR / USD',name:'Euro / Dollar',   dec:4},
+  {sym:'GBP/USD',label:'GBP / USD',name:'Pound / Dollar',  dec:4},
+  {sym:'USD/JPY',label:'USD / JPY',name:'Dollar / Yen',    dec:2},
+  {sym:'USD/BRL',label:'USD / BRL',name:'Dollar / Real',   dec:4},
+  {sym:'USD/ARS',label:'USD / ARS',name:'Dollar / Peso',   dec:2},
+  {sym:'USD/PYG',label:'USD / PYG',name:'Dollar / Guaraní',dec:0},
+];
+
+const ENERGY = [
+  {sym:'CL1!',label:'WTI Crude',  name:'WTI Crude Oil',  dec:2,unit:'$/bbl'},
+  {sym:'BZ1!',label:'Brent Crude',name:'Brent Crude Oil',dec:2,unit:'$/bbl'},
+  {sym:'NG1!',label:'Nat. Gas',   name:'Natural Gas',    dec:3,unit:'$/MMBtu'},
+  {sym:'RB1!',label:'RBOB Gas',   name:'RBOB Gasoline',  dec:4,unit:'$/gal'},
+  {sym:'HO1!',label:'Heat. Oil',  name:'Heating Oil',    dec:4,unit:'$/gal'},
+];
+
+let apiKey = localStorage.getItem('td_api_key') || '';
+let data = {}, timer = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderSkeletons();
+  if (apiKey) { document.getElementById('apiKeyInput').value = apiKey; start(); }
+});
+
+function saveAndLoad() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val) return;
+  apiKey = val;
+  localStorage.setItem('td_api_key', apiKey);
+  start();
+}
+
+function start() {
+  if (timer) clearInterval(timer);
+  fetchAll();
+  timer = setInterval(fetchAll, REFRESH_MS);
+}
+
+async function fetchAll() {
+  if (!apiKey) return;
+  const allSyms = [...FUTURES.flatMap(f=>f.contracts.map(c=>c.sym)), ...CURRENCIES.map(c=>c.sym), ...ENERGY.map(e=>e.sym)];
+  setStatus('loading');
+  try {
+    const results = {};
+    for (const batch of chunk(allSyms, 25)) {
+      const url = `${TD_URL}?symbol=${encodeURIComponent(batch.join(','))}&apikey=${apiKey}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (batch.length === 1) results[batch[0]] = json;
+      else Object.assign(results, json);
+    }
+    data = results;
+    renderAll();
+    setStatus('live');
+    document.getElementById('lastUpdated').textContent =
+      'Updated ' + new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  } catch(err) { console.error(err); setStatus('error', err.message); }
+}
+
+function renderAll() {
+  FUTURES.forEach(renderFuturesCard);
+  FUTURES.forEach(renderSpreadsCard);
+  renderWatchlist('currencies-grid', CURRENCIES);
+  renderWatchlist('energy-grid', ENERGY);
+}
+
+function renderFuturesCard(cfg) {
+  const el = document.getElementById(`${cfg.key}-body`);
+  el.innerHTML = '';
+  const table = document.createElement('table');
+  table.className = 'ctable';
+  table.innerHTML = `<thead><tr><th>Contract</th><th>Price</th><th>Change</th><th>%</th></tr></thead><tbody></tbody>`;
+  el.appendChild(table);
+  const tbody = table.querySelector('tbody');
+  cfg.contracts.forEach(({sym,label}) => {
+    const q = data[sym], row = document.createElement('tr');
+    if (!q || q.status==='error') {
+      row.innerHTML = `<td><div class="td-contract">${label}</div></td><td class="na">—</td><td class="na">—</td><td class="na">—</td>`;
+    } else {
+      const price=parseFloat(q.close), change=parseFloat(q.change), pct=parseFloat(q.percent_change);
+      const cls=cls3(change), sign=change>0?'+':'';
+      row.innerHTML = `
+        <td><div class="td-contract">${label}</div><div class="td-name">${q.name||''}</div></td>
+        <td class="td-price">${price.toFixed(cfg.decimals)}</td>
+        <td class="td-chg ${cls}">${sign}${change.toFixed(cfg.decimals)}</td>
+        <td><span class="badge badge-${cls==='up'?'up':cls==='dn'?'dn':'flat'}">${sign}${pct.toFixed(2)}%</span></td>`;
+    }
+    tbody.appendChild(row);
+  });
+}
+
+function renderSpreadsCard(cfg) {
+  const el = document.getElementById(`${cfg.key}-spreads`);
+  el.innerHTML = '';
+  const prices = cfg.contracts.map(({sym}) => { const q=data[sym]; return (q&&q.status!=='error')?parseFloat(q.close):null; });
+  const labels = cfg.contracts.map(c=>c.label);
+  const abs = [];
+  for (let i=0;i<prices.length-1;i++) if(prices[i]!=null&&prices[i+1]!=null) abs.push(Math.abs(prices[i]-prices[i+1]));
+  if(prices[0]!=null&&prices[prices.length-1]!=null) abs.push(Math.abs(prices[0]-prices[prices.length-1]));
+  const maxAbs = Math.max(...abs, 0.001);
+  for (let i=0;i<prices.length-1;i++) {
+    const s=(prices[i]!=null&&prices[i+1]!=null)?prices[i]-prices[i+1]:null;
+    appendSpreadRow(el,`${labels[i]} / ${labels[i+1]}`,s,cfg.decimals,maxAbs);
+  }
+  if(cfg.contracts.length>2) {
+    const s=(prices[0]!=null&&prices[prices.length-1]!=null)?prices[0]-prices[prices.length-1]:null;
+    appendSpreadRow(el,`${labels[0]} / ${labels[labels.length-1]}`,s,cfg.decimals,maxAbs,true);
+  }
+}
+
+function appendSpreadRow(container,label,spread,decimals,maxAbs,total=false) {
+  const row=document.createElement('div');
+  row.className='spread-row'+(total?' total':'');
+  if(spread==null) {
+    row.innerHTML=`<div><div class="spread-label">${label}</div><div class="spread-struct">—</div></div><div class="spread-bar-wrap"></div><div class="spread-val na">—</div>`;
+  } else {
+    const isBack=spread>0,sign=spread>0?'+':'';
+    const color=isBack?'var(--green)':'var(--red)';
+    const barPct=Math.min((Math.abs(spread)/maxAbs)*100,100).toFixed(1);
+    row.innerHTML=`
+      <div><div class="spread-label">${label}</div><div class="spread-struct">${isBack?'▲ Backwardation':'▼ Contango'}</div></div>
+      <div class="spread-bar-wrap"><div class="spread-bar-fill" style="width:${barPct}%;background:${color};"></div></div>
+      <div class="spread-val ${isBack?'up':'dn'}">${sign}${spread.toFixed(decimals)}</div>`;
+  }
+  container.appendChild(row);
+}
+
+function renderWatchlist(id,items) {
+  const grid=document.getElementById(id);
+  grid.innerHTML='';
+  items.forEach(item => {
+    const q=data[item.sym], div=document.createElement('div');
+    div.className='wl-card';
+    if(!q||q.status==='error') {
+      div.innerHTML=`<div class="wl-sym">${item.label}</div><div class="wl-name">${item.name}</div><div class="wl-price na">—</div><div class="wl-change na">${q?.message||'unavailable'}</div>`;
+    } else {
+      const price=parseFloat(q.close),change=parseFloat(q.change),pct=parseFloat(q.percent_change);
+      const cls=cls3(change),sign=change>0?'+':'',dec=item.dec??4;
+      const unit=item.unit?`<span class="wl-unit">${item.unit}</span>`:'';
+      div.innerHTML=`
+        <div class="wl-sym">${item.label}</div>
+        <div class="wl-name">${item.name}</div>
+        <div class="wl-price">${price.toFixed(dec)}${unit}</div>
+        <div class="wl-change ${cls}">${sign}${change.toFixed(dec)} (${sign}${pct.toFixed(2)}%)</div>`;
+    }
+    grid.appendChild(div);
+  });
+}
+
+function renderSkeletons() {
+  FUTURES.forEach(cfg => {
+    document.getElementById(`${cfg.key}-body`).innerHTML=`<div style="padding:14px 16px;color:var(--dim);font-size:11px;">Enter API key to load…</div>`;
+    document.getElementById(`${cfg.key}-spreads`).innerHTML=`<div style="padding:14px 16px;color:var(--dim);font-size:11px;">Enter API key to load…</div>`;
+  });
+  ['currencies-grid','energy-grid'].forEach(id=>document.getElementById(id).innerHTML='<div style="color:var(--dim);font-size:11px;padding:4px;">Enter API key to load…</div>');
+}
+
+function cls3(v){return v>0?'up':v<0?'dn':'na';}
+
+function setStatus(state,msg){
+  const dot=document.getElementById('statusDot'),text=document.getElementById('statusText');
+  dot.className='status-dot';
+  if(state==='live'){dot.classList.add('live');text.textContent='Live';}
+  else if(state==='error'){dot.classList.add('error');text.textContent='Error — '+(msg||'check API key');}
+  else{dot.classList.add('loading');text.textContent='Fetching…';}
+}
+
+function chunk(arr,n){const out=[];for(let i=0;i<arr.length;i+=n)out.push(arr.slice(i,i+n));return out;}
+</script>
+</body>
+</html>
